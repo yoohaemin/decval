@@ -1,0 +1,185 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+import mill.*
+import mill.javalib.PublishModule
+import mill.javalib.publish.*
+import mill.scalalib.*
+import mill.scalalib.scalafmt.ScalafmtModule
+import mill.util.VcsVersionModule
+
+val scala3Version = "3.9.0"
+val zioVersion = "2.1.28"
+val zioQueryVersion = "0.7.9"
+val catsEffectVersion = "3.7.1"
+val fetchVersion = "3.2.1"
+
+trait DecvalModule extends ScalaModule, ScalafmtModule:
+  def scalaVersion = scala3Version
+
+  def scalacOptions = Seq("-release:17", "-no-indent", "-old-syntax", "-deprecation", "-feature", "-unchecked")
+
+  trait DecvalTests extends ScalaTests, TestModule.Munit, ScalafmtModule:
+    def munitVersion = "1.3.6"
+    // Generated plans must not trip an application's unused-local check.
+    def scalacOptions =
+      super.scalacOptions() ++ Seq("-Xcheck-macros", "-Wunused:locals", "-Wconf:msg=unused local definition:e")
+
+trait DecvalPublishModule extends DecvalModule, PublishModule, VcsVersionModule:
+
+  def pomSettings = PomSettings(
+    description = "Typed values from declared sources, for Scala",
+    organization = "com.yoohaemin",
+    url = "https://github.com/yoohaemin/decval",
+    licenses = Seq(License.`MPL-2.0`),
+    versionControl = VersionControl.github("yoohaemin", "decval"),
+    developers = Seq(Developer("yoohaemin", "Haemin Yoo", "https://github.com/yoohaemin"))
+  )
+
+object core extends DecvalPublishModule:
+
+  def artifactName = "decval-core"
+
+  object test extends DecvalTests:
+    // The 420-field root inherited across seven traits, shared by the large-root macro suites.
+    def generatedSources = Task {
+      val fields = (0 until 420).map(i => s"value$i")
+      val consumers = fields.grouped(60).zipWithIndex.map { (group, t) =>
+        group.map(name => s"    def $name: F[Int]\n").mkString(s"  trait Consumer$t[F[+_]] {\n", "", "  }\n\n")
+      }
+      val blueprint = fields.zipWithIndex.map((name, i) => s"    def $name: Loader[F, E, Int, Boolean] = field(\"$name\", $i)\n")
+      os.write(Task.dest / "LargeConfig.scala",
+        s"package decval\n\nobject LargeConfig {\n  val FieldCount = ${fields.size}\n\n" + consumers.mkString +
+          (0 until 7).map(t => s"Consumer$t[F]").mkString("  trait AllConfig[F[+_]] extends ", " with ", "\n\n") +
+          "  final class Blueprint[F[+_], E](field: (String, Int) => Loader[F, E, Int, Boolean]) extends AllConfig[Load[F, E]] {\n" +
+          blueprint.mkString + "  }\n}\n")
+      // Abstract vals exercise initialization order across inherited traits, unlike the defs above.
+      val vals = (0 until 300).map(i => s"v$i")
+      val parts = vals.grouped(10).zipWithIndex.toVector
+      val traits = parts.map { (names, i) =>
+        names.map(name => s"    val $name: F[Int]").mkString(s"  trait Part$i[F[+_]] {\n", "\n", "\n  }")
+      }
+      val parents = parts.map((_, i) => s"Part$i[F]").mkString(" with ")
+      val bindings = vals.map(name => s"""      val $name = field("$name")""")
+      os.write(Task.dest / "WideVals.scala",
+        s"""package decval.shapes
+           |import decval.*
+           |object WideVals {
+           |  val Count = ${vals.size}
+           |${traits.mkString("\n")}
+           |  trait All[F[+_]] extends $parents {
+           |    val described: String = s"$$v0,$$v299"
+           |  }
+           |  def blueprint(field: String => Loader[Resolved, FieldLoadError, Int, Boolean]): All[Load[Resolved, FieldLoadError]] =
+           |    new All[Load[Resolved, FieldLoadError]] {
+           |${bindings.mkString("\n")}
+           |    }
+           |}
+           |""".stripMargin)
+      super.generatedSources() :+ PathRef(Task.dest)
+    }
+
+object zioRuntime extends DecvalPublishModule:
+  def artifactName = "decval-zio"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(
+    mvn"dev.zio::zio:$zioVersion"
+  )
+  object test extends DecvalTests:
+    def moduleDeps = Seq(zioRuntime, storage, core.test)
+    def mvnDeps = Seq(mvn"dev.zio::zio-test:$zioVersion")
+    // An aggregate extending 130 view traits of four fields each, the size of a real application's.
+    def generatedSources = Task {
+      val views = (0 until 130).map { v =>
+        (0 until 4).map(f => s"    def field${v}_$f: F[Int]\n").mkString(s"  trait View$v[F[+_]] {\n", "", "  }\n\n")
+      }
+      val blueprint = (0 until 130).flatMap(v => (0 until 4).map(f => s"field${v}_$f")).map(name =>
+        s"    def $name: Loader[F, E, Int, Boolean] = field(\"$name\")\n")
+      os.write(Task.dest / "WideAggregate.scala",
+        "package decval\n\nimport decval.*\n\nobject WideAggregate {\n\n" + views.mkString +
+          (0 until 130).map(v => s"View$v[F]").mkString("  trait Aggregate[F[+_]] extends ", " with ", "\n\n") +
+          "  final class Blueprint[F[+_], E](field: String => Loader[F, E, Int, Boolean]) extends Aggregate[Load[F, E]] {\n" +
+          blueprint.mkString + "  }\n}\n")
+      super.generatedSources() :+ PathRef(Task.dest)
+    }
+
+object typesafe extends DecvalPublishModule:
+  def artifactName = "decval-typesafe"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(mvn"com.typesafe:config:1.4.10")
+  object test extends DecvalTests:
+    def moduleDeps = Seq(typesafe, core.test)
+
+object jsoniter extends DecvalPublishModule:
+  def artifactName = "decval-jsoniter"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(mvn"com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.45.0")
+  object test extends DecvalTests
+
+object storage extends DecvalPublishModule:
+  def artifactName = "decval-storage"
+  def moduleDeps = Seq(core)
+  object test extends DecvalTests:
+    def moduleDeps = Seq(storage, core.test)
+
+object management extends DecvalPublishModule:
+  def artifactName = "decval-management"
+  def moduleDeps = Seq(core, storage)
+  object test extends DecvalTests:
+    def moduleDeps = Seq(management, core.test)
+
+object zquery extends DecvalPublishModule:
+  def artifactName = "decval-zquery"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(mvn"dev.zio::zio-query:$zioQueryVersion", mvn"dev.zio::zio:$zioVersion")
+  object test extends DecvalTests:
+    def moduleDeps = Seq(zquery, core.test)
+
+object catsEffect extends DecvalPublishModule:
+  def artifactName = "decval-cats"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(mvn"org.typelevel::cats-effect:$catsEffectVersion")
+  object test extends DecvalTests:
+    def moduleDeps = Seq(catsEffect, core.test)
+    def mvnDeps = Seq(mvn"org.typelevel::cats-effect-testkit:$catsEffectVersion")
+
+object fetch extends DecvalPublishModule:
+  def artifactName = "decval-fetch"
+  def moduleDeps = Seq(core)
+  def mvnDeps = Seq(mvn"com.47deg::fetch:$fetchVersion", mvn"org.typelevel::cats-effect:$catsEffectVersion")
+  object test extends DecvalTests:
+    def moduleDeps = Seq(fetch, core.test)
+
+/** Runnable real-life examples; compiled and tested, never published. */
+object examples extends DecvalModule:
+  def moduleDeps = Seq(core, jsoniter, typesafe, storage, management, zioRuntime, zquery)
+  object test extends DecvalTests:
+    def moduleDeps = Seq(examples, catsEffect, fetch)
+
+    // Compile each tutorial as a separate Scala scope against the current checkout.
+    def tutorialInputs = Task.Sources(
+      mill.api.BuildCtx.workspaceRoot / "docs" / "getting-started.md",
+      mill.api.BuildCtx.workspaceRoot / "docs" / "concepts",
+      mill.api.BuildCtx.workspaceRoot / "docs" / "public" / "FlightTracker.sc",
+      mill.api.BuildCtx.workspaceRoot / "docs" / "cookbook"
+    )
+
+    def generatedSources = Task {
+      val fence = "(?ms)^```scala\\n(.*?)^```".r
+      for
+        input <- tutorialInputs()
+        file <- (if os.isDir(input.path) then os.list(input.path) else Seq(input.path))
+        if file.ext == "sc" || (file.ext == "md" && file.baseName != "index")
+      do
+        val directory = file / os.up
+        val id = (directory.last + "_" + file.baseName).replace('-', '_')
+        val code =
+          if file.ext == "sc" then os.read(file)
+          else fence.findAllMatchIn(os.read(file)).map(_.group(1)).mkString("\n")
+        require(code.nonEmpty, s"No Scala example in $file")
+        os.write(Task.dest / s"$id.scala", s"package tutorials\nobject $id {\n$code\n}\n")
+      Seq(PathRef(Task.dest))
+    }

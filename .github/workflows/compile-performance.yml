@@ -1,0 +1,44 @@
+name: Compile performance
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Git revision to compare against
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Compile both libraries on this runner
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.baseline }}
+        run: |
+          if [[ ! "$BASE" =~ [^[:space:]] ]]; then
+            echo "::error::Provide a baseline Git revision."
+            exit 1
+          fi
+          revision=$(git rev-parse --verify --end-of-options "$BASE^{commit}")
+          git worktree add --detach "$RUNNER_TEMP/base" "$revision"
+          chmod +x mill "$RUNNER_TEMP/base/mill"
+          (cd "$RUNNER_TEMP/base" && ./mill --no-server -j 4 zioRuntime.test.compile)
+          ./mill --no-server -j 4 zioRuntime.test.compile
+      - name: Compare whole-file compilation
+        run: python3 benchmarks/compare.py "$RUNNER_TEMP/base"
+      - name: Measure incremental compilation
+        run: python3 benchmarks/edits.py

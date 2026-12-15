@@ -1,0 +1,457 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+@font-face {
+  font-family: Manrope;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Serif4;
+  src: url("@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Jet;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+:root {
+  --vp-font-family-base: Manrope, sans-serif;
+  --vp-font-family-mono: Jet, monospace;
+  --vp-c-bg: #faf9f4;
+  --vp-c-bg-soft: #f1f1e9;
+  --vp-c-text-1: #152e2b;
+  --vp-c-text-2: #455f59;
+  --vp-c-brand-1: #006f62;
+  --vp-c-brand-2: #098074;
+  --vp-c-brand-3: #06776c;
+  --vp-c-brand-soft: #12877319;
+  --vp-nav-bg-color: var(--vp-c-bg);
+}
+.dark {
+  --vp-c-bg: #111c1c;
+  --vp-c-bg-soft: #192929;
+  --vp-c-text-1: #f5f6ef;
+  --vp-c-text-2: #c0d1ce;
+  --vp-c-brand-1: #80e4c9;
+  --vp-c-brand-2: #91efdd;
+}
+.VPNavBarTitle .title {
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  letter-spacing: -1.2px;
+}
+.VPNavBarTitle .logo {
+  height: 31px;
+}
+.VPNavBar {
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+@media (min-width: 768px) and (max-width: 1080px) {
+  .VPNavBar .VPNavBarMenuLink {
+    padding-inline: 5px;
+  }
+  .VPNavBar .VPNavBarSearch {
+    padding-left: 12px;
+  }
+}
+.intro {
+  max-width: 1180px;
+  padding: 0 42px 96px;
+  margin: auto;
+}
+.lead {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: center;
+  gap: 5%;
+  padding: clamp(52px, 7vw, 102px) 0;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+.eyebrow,
+.diagram small,
+.diagram header {
+  font:
+    600 12px/1.5 Jet,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.eyebrow {
+  color: var(--vp-c-brand-1);
+}
+.pitch h1,
+.vp-doc :is(h1, h2) {
+  font-family: Serif4, serif;
+  font-weight: 530;
+  letter-spacing: -0.048em;
+}
+.pitch h1 {
+  font-size: clamp(54px, 5.7vw, 74px);
+  line-height: 1.03;
+  margin: 24px 0;
+}
+.pitch em {
+  color: var(--vp-c-brand-1);
+  font-style: italic;
+}
+.pitch p {
+  font-size: 20px;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+  max-width: 462px;
+}
+.links {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  margin-top: 36px;
+  font-weight: 750;
+  font-size: 15px;
+}
+.links a:first-child {
+  padding: 14px 21px;
+  background: #006f62;
+  color: white;
+  border-radius: 9px;
+}
+.links span {
+  padding-left: 13px;
+}
+.links a:hover {
+  text-decoration: underline;
+}
+.diagram {
+  background:
+    radial-gradient(#ffffff0c 0.9px, transparent 1px) 0 0/14px 14px,
+    #102f30;
+  color: #f3fbf7;
+  --active: #88edc1;
+  padding: 26px 32px 30px;
+  border-radius: 21px;
+  box-shadow: 0 18px 38px -19px #183b4050;
+  scroll-margin-top: 90px;
+}
+.diagram header,
+.sources,
+.diagram footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.diagram header {
+  color: #bed2cc;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.diagram i {
+  display: inline-block;
+  background: #88edc1;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  margin-right: 9px;
+}
+.sources {
+  gap: 16px;
+  margin-top: 26px;
+}
+.node,
+.result {
+  border: 1px solid #436060;
+  border-radius: 11px;
+  background: #183c3d;
+  transition: border-color 0.2s;
+}
+.node {
+  width: 50%;
+  min-width: 0;
+  padding: 15px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.diagram small {
+  display: block;
+  font-size: 11px;
+  color: #bad1ca;
+  letter-spacing: 0;
+  margin: 2px 0 10px;
+  font-weight: 400;
+}
+.diagram input,
+.node strong {
+  display: block;
+  width: 100%;
+  font:
+    500 20px/32px Jet,
+    monospace;
+}
+.diagram input {
+  background: #0e292a;
+  border-radius: 5px;
+  border: 1px solid #567674;
+  padding: 0 9px;
+  color: inherit;
+}
+.diagram input::placeholder {
+  color: #aec5bd;
+}
+.diagram svg {
+  width: 100%;
+  height: 66px;
+  fill: var(--active);
+}
+.diagram path {
+  stroke: #53716e;
+  stroke-width: 2;
+  fill: none;
+  transition: stroke 0.2s;
+}
+.diagram[data-state="error"] {
+  --active: #ffb79d;
+}
+.diagram:not([data-state="file"]) .env,
+.diagram[data-state="file"] .file,
+.result {
+  stroke: var(--active);
+  border-color: var(--active);
+}
+.diagram[data-state="file"] path.file {
+  paint-order: stroke;
+}
+.result {
+  width: 76%;
+  margin: auto;
+  text-align: center;
+  padding: 12px 6px;
+}
+.result small {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.result strong {
+  display: block;
+  color: var(--active);
+  font:
+    550 26px/38px Jet,
+    monospace;
+}
+.result span {
+  font-size: 13px;
+}
+.diagram footer {
+  margin-top: 23px;
+  gap: 7px;
+}
+.diagram button {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 7px 0;
+  border-radius: 7px;
+  border: 1px solid #52716d;
+  transition: background 0.2s;
+}
+.diagram button:hover,
+.diagram button[aria-pressed="true"] {
+  background: #d1f3e4;
+  color: #133b35;
+}
+.diagram :focus-visible {
+  outline: 3px solid #f8d484;
+  outline-offset: 3px;
+}
+.reading {
+  max-width: 730px;
+  margin: 64px auto;
+}
+.vp-doc h2 {
+  font-size: 34px;
+  line-height: 1.2;
+}
+.vp-doc h1 {
+  font-size: 44px;
+  line-height: 1.12;
+}
+.reading h2:first-child {
+  border: 0;
+  padding: 0;
+}
+.vp-doc p,
+.vp-doc li {
+  font-size: 17px;
+  line-height: 1.8;
+}
+.vp-doc table {
+  display: table;
+  width: 100%;
+}
+.vp-doc td,
+.vp-doc th,
+.vp-doc :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+.vp-doc [class*="language-"] :is(pre, code) {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .vp-doc div[class*="language-"],
+  .vp-doc .vp-code-group .tabs {
+    margin-inline: 0;
+  }
+  .vp-doc [class*="language-"] code {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .vp-doc td,
+  .vp-doc th {
+    padding: 8px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 940px) {
+  .lead {
+    grid-template-columns: 1fr;
+    gap: 44px;
+    max-width: 580px;
+    margin: auto;
+  }
+  .pitch h1 {
+    font-size: clamp(37px, 9vw, 67px);
+  }
+}
+@media (max-width: 560px) {
+  .intro {
+    padding: 0 20px 50px;
+  }
+  .lead {
+    padding: 42px 0;
+  }
+  .diagram {
+    padding: 17px 13px;
+  }
+  .sources {
+    gap: 8px;
+  }
+  .node {
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+  .diagram small,
+  .diagram header {
+    font-size: 10px;
+  }
+  .pitch p {
+    font-size: 17px;
+  }
+  .links {
+    gap: 16px;
+    font-size: 13px;
+  }
+  .links a:first-child {
+    padding: 12px;
+  }
+  .result {
+    width: 90%;
+  }
+  .vp-doc h1 {
+    font-size: 35px;
+  }
+  .vp-doc h2 {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diagram * {
+    transition: none;
+  }
+}
+.reading {
+  min-width: 0;
+}
+.reading table {
+  table-layout: fixed;
+}
+.reading .header-anchor {
+  left: 0;
+  margin-left: -0.8em;
+}
+@media (max-width: 560px) {
+  .reading td,
+  .reading th {
+    padding: 10px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}
+.paths {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+.paths a {
+  padding: 24px 16px;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+}
+.paths a + a {
+  border-left: 1px solid var(--vp-c-divider);
+}
+.paths b {
+  display: block;
+  color: var(--vp-c-brand-1);
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.paths a:hover,
+.paths a:focus-visible {
+  background: var(--vp-c-brand-soft);
+}
+@media (min-width: 681px) and (max-width: 980px) {
+  .paths {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .paths a {
+    grid-column: span 2;
+  }
+  .paths a:nth-child(4) {
+    border-left: 0;
+  }
+  .paths a:nth-child(n + 4) {
+    grid-column: span 3;
+    border-top: 1px solid var(--vp-c-divider);
+  }
+}
+@media (max-width: 680px) {
+  .paths {
+    grid-template-columns: 1fr;
+  }
+  .paths a {
+    padding: 16px 8px;
+  }
+  .paths a + a {
+    border-left: 0;
+    border-top: 1px solid var(--vp-c-divider);
+  }
+}
+
+.vp-doc p.learning-goal {
+  margin: 22px 0 28px;
+  padding: 16px 20px;
+  border-inline-start: 3px solid var(--vp-c-brand-1);
+  border-radius: 0 8px 8px 0;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-text-1);
+  font-size: clamp(18px, 1.6vw, 20px);
+  font-weight: 600;
+  line-height: 1.55;
+}

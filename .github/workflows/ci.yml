@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: chmod +x ./mill
+      - run: ./mill --no-server __.test
+      - name: Verify compiler limits and generated values
+        run: python3 benchmarks/limits.py
+      - run: ./mill --no-server __.publishLocal
+      - run: ./mill --no-server __.publishArtifacts
+      - run: python3 release/check-publication.py
+      - uses: coursier/setup-action@v3.1.1
+        with:
+          apps: cs
+      - run: python3 release/check-consumers.py

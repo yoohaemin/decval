@@ -1,0 +1,20 @@
+{
+  "name": "decval-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev --port 5173",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "format": "prettier --write package.json .vitepress/config.ts .vitepress/theme",
+    "format:check": "prettier --check package.json .vitepress/config.ts .vitepress/theme"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "prettier": "3.10.3",
+    "vitepress": "2.0.0-alpha.21",
+    "vue": "^3.5.47"
+  }
+}

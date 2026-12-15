@@ -1,0 +1,13 @@
+out/
+.bsp/
+.metals/
+.scala-build/
+.bloop/
+.idea/
+*.class
+
+__pycache__/
+/docs/node_modules/
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/
+/docs/.vitepress/.temp/

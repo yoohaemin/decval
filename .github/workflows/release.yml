@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: git fetch --force --tags
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: chmod +x ./mill
+      - name: Verify release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          [[ "$RELEASE_TAG" != *SNAPSHOT* ]]
+          version=$(./mill --no-server show core.publishVersion)
+          [[ "$version" == "\"${RELEASE_TAG#v}\"" ]]
+      - name: Test all modules
+        run: ./mill --no-server __.test
+      - run: ./mill --no-server __.publishArtifacts
+      - run: python3 release/check-publication.py "$GITHUB_REF_NAME"
+      - uses: coursier/setup-action@v3.1.1
+        with:
+          apps: cs
+      - run: python3 release/check-consumers.py
+      - name: Publish signed artifacts to Maven Central
+        run: ./mill --no-server mill.javalib.SonatypeCentralPublishModule/publishAll --publishArtifacts '__.publishArtifacts' --bundleName "com.yoohaemin-decval-${GITHUB_REF_NAME}"
+        env:
+          MILL_PGP_PASSPHRASE: ${{ secrets.MILL_PGP_PASSPHRASE }}
+          MILL_PGP_SECRET_BASE64: ${{ secrets.MILL_PGP_SECRET_BASE64 }}
+          MILL_SONATYPE_PASSWORD: ${{ secrets.MILL_SONATYPE_PASSWORD }}
+          MILL_SONATYPE_USERNAME: ${{ secrets.MILL_SONATYPE_USERNAME }}
