@@ -20,13 +20,12 @@ def mvnDeps = Seq(mvn"com.yoohaemin::decval-core:0.1.0-M1")
 
 ## Try a snapshot
 
-Successful builds of `master` publish all nine modules as `0.1.0-SNAPSHOT`. This version changes over time. Use a milestone when you need a reproducible build.
+Each successful build of `master` publishes all nine modules with the same snapshot version. Copy a version from [Sonatype’s version list](https://central.sonatype.com/repository/maven-snapshots/com/yoohaemin/decval-core_3/maven-metadata.xml). The number after `+` counts commits since the last tag. The next eight characters identify the Git commit.
 
-For Scala CLI, replace the dependency line above with these two lines.
+For Scala CLI, add this repository directive and replace `0.1.0-M1` in the dependency above with the full snapshot version.
 
 ```scala
 //> using repository "https://central.sonatype.com/repository/maven-snapshots/"
-//> using dep "com.yoohaemin::decval-core:0.1.0-SNAPSHOT"
 ```
 
 ## Pick a module

@@ -38,10 +38,6 @@ jobs:
           MILL_SONATYPE_USERNAME: ${{ secrets.MILL_SONATYPE_USERNAME }}
           MILL_SONATYPE_PASSWORD: ${{ secrets.MILL_SONATYPE_PASSWORD }}
         run: |
-          # A slower build must not replace a newer snapshot.
-          head=$(git ls-remote origin refs/heads/master | cut -f1)
-          if [[ "$head" != "$GITHUB_SHA" ]]; then
-            echo "Skipping snapshot because master has moved."
-            exit 0
-          fi
           ./mill --no-server mill.javalib.SonatypeCentralPublishModule/publishAll --publishArtifacts '__.publishArtifacts'
+          version=$(jq -r '.value.meta.version' out/core/publishArtifacts.json)
+          echo "Published snapshot **$version**" >> "$GITHUB_STEP_SUMMARY"

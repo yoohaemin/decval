@@ -9,7 +9,7 @@ import mill.javalib.PublishModule
 import mill.javalib.publish.*
 import mill.scalalib.*
 import mill.scalalib.scalafmt.ScalafmtModule
-import mill.util.VcsVersionModule
+import mill.util.VcsVersion
 
 val scala3Version = "3.9.0"
 val zioVersion = "2.1.28"
@@ -28,13 +28,14 @@ trait DecvalModule extends ScalaModule, ScalafmtModule:
     def scalacOptions =
       super.scalacOptions() ++ Seq("-Xcheck-macros", "-Wunused:locals", "-Wconf:msg=unused local definition:e")
 
-trait DecvalPublishModule extends DecvalModule, PublishModule, VcsVersionModule:
+trait DecvalPublishModule extends DecvalModule, PublishModule:
 
-  def snapshotBuild = Task.Input { Task.env.get("DECVAL_SNAPSHOT").contains("true") }
-
-  override def publishVersion = Task {
-    if snapshotBuild() then "0.1.0-SNAPSHOT"
-    else super.publishVersion()
+  override def publishVersion = Task.Input {
+    val state = VcsVersion.calcVcsState(Task.log)
+    if Task.env.get("DECVAL_SNAPSHOT").contains("true") then
+      val base = state.lastTag.getOrElse("0.0.0").stripPrefix("v")
+      s"$base+${state.commitsSinceLastTag}-${state.currentRevision.take(8)}-SNAPSHOT"
+    else state.format()
   }
 
   def pomSettings = PomSettings(
