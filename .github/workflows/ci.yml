@@ -11,6 +11,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      DECVAL_SNAPSHOT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,3 +32,16 @@ jobs:
         with:
           apps: cs
       - run: python3 release/check-consumers.py
+      - name: Publish snapshots to Sonatype Central
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          MILL_SONATYPE_USERNAME: ${{ secrets.MILL_SONATYPE_USERNAME }}
+          MILL_SONATYPE_PASSWORD: ${{ secrets.MILL_SONATYPE_PASSWORD }}
+        run: |
+          # A slower build must not replace a newer snapshot.
+          head=$(git ls-remote origin refs/heads/master | cut -f1)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping snapshot because master has moved."
+            exit 0
+          fi
+          ./mill --no-server mill.javalib.SonatypeCentralPublishModule/publishAll --publishArtifacts '__.publishArtifacts'

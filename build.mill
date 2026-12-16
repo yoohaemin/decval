@@ -30,6 +30,13 @@ trait DecvalModule extends ScalaModule, ScalafmtModule:
 
 trait DecvalPublishModule extends DecvalModule, PublishModule, VcsVersionModule:
 
+  def snapshotBuild = Task.Input { Task.env.get("DECVAL_SNAPSHOT").contains("true") }
+
+  override def publishVersion = Task {
+    if snapshotBuild() then "0.1.0-SNAPSHOT"
+    else super.publishVersion()
+  }
+
   def pomSettings = PomSettings(
     description = "Typed values from declared sources, for Scala",
     organization = "com.yoohaemin",

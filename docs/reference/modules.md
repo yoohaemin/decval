@@ -18,6 +18,17 @@ def mvnDeps = Seq(mvn"com.yoohaemin::decval-core:0.1.0-M1")
 ```
 :::
 
+## Try a snapshot
+
+Successful builds of `master` publish all nine modules as `0.1.0-SNAPSHOT`. This version changes over time. Use a milestone when you need a reproducible build.
+
+For Scala CLI, replace the dependency line above with these two lines.
+
+```scala
+//> using repository "https://central.sonatype.com/repository/maven-snapshots/"
+//> using dep "com.yoohaemin::decval-core:0.1.0-SNAPSHOT"
+```
+
 ## Pick a module
 
 Replace `decval-core` in the example with the module you need. Each brings in core transitively. You can combine modules.

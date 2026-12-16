@@ -5,6 +5,7 @@
 """Check the exact bundles Mill will send to Maven Central."""
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -76,6 +77,9 @@ for manifest in Path("out").glob("*/publishArtifacts.json"):
 if found != expected or len(versions) != 1:
     sys.exit(f"Unexpected modules or versions: {found ^ expected}, {versions}")
 version = versions.pop()
+snapshot_version = "0.1.0-SNAPSHOT"
+if os.environ.get("DECVAL_SNAPSHOT") == "true" and version != snapshot_version:
+    sys.exit(f"Refusing to publish {version} as a snapshot")
 # Keep the copyable installation snippets in sync even on untagged builds.
 guide = Path("docs/getting-started.md").read_text()
 modules = Path("docs/reference/modules.md").read_text()
@@ -86,7 +90,7 @@ if re.findall(coordinate, Path("README.md").read_text()) != [example_version]:
 tracker = Path("docs/public/FlightTracker.sc").read_text()
 if re.findall(coordinate, tracker) != [example_version]:
     sys.exit("Flight tracker dependency disagrees with Getting Started")
-if re.findall(coordinate, modules) != [example_version, example_version] or (
+if re.findall(coordinate, modules) != [example_version, example_version, snapshot_version] or (
     f'"decval-core" % "{example_version}"' not in modules
 ):
     sys.exit("Installation snippets disagree with Getting Started")
