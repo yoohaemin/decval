@@ -40,7 +40,8 @@ def editor(store: signs.VersionedStore[UIO]) = {
   val plan = LoadPlan.of[Layout](blueprint = layout)
   signs.StoreManager(
     declarations = plan.declarations,
-    source = source
+    source = source,
+    requiredFields = Set.empty
   )
 }
 ```

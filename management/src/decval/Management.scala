@@ -43,20 +43,15 @@ trait Management extends Storage {
 
   /**
    * Administration of the fields a plan reads from one stored source: set and remove overrides
-   * validated by the fields' own decoders, and project current values and history with sensitive
-   * values redacted. Construction rejects duplicate names and required names that are not writable.
+   * validated by the fields' own decoders, and project current values and history, revealing only
+   * the sensitive fields the caller names. Construction rejects duplicate names and required names
+   * that are not writable.
    */
   final class StoreManager[F[+_]](
     declarations: Vector[FieldDeclaration],
     source: StoredSource[F],
     requiredFields: Set[String]
   )(using F: Access[F]) {
-
-    /**
-     * No required fields.
-     */
-    def this(declarations: Vector[FieldDeclaration], source: StoredSource[F])(using Access[F]) =
-      this(declarations, source, Set.empty)
 
     require(
       declarations.map(_.field).distinct.size == declarations.size,
@@ -102,12 +97,6 @@ trait Management extends Storage {
       )
 
     /**
-     * Fails only when the store is unavailable.
-     */
-    def overrides: F[Either[StorageError.Unavailable, Vector[ManagedField]]] =
-      overrides(Set.empty)
-
-    /**
      * Every field with its stored override, revealing the sensitive fields named exactly in
      * `readableSensitiveFields`.
      */
@@ -131,12 +120,6 @@ trait Management extends Storage {
           )
         }
       })
-
-    /**
-     * The stored history of a field's key, sensitive values redacted.
-     */
-    def history(field: String): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue]]]] =
-      history(field, Set.empty)
 
     /**
      * The stored history of a field's key, revealing it if the field is named in

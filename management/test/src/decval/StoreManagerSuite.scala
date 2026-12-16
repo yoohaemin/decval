@@ -46,7 +46,7 @@ final class StoreManagerSuite extends FunSuite {
       FieldDeclaration("hidden", source("other").unrecorded.load(string).declarations),
       FieldDeclaration("otherAlias", source("other").load(string).declarations)
     )
-    val manager = StoreManager(fields, source)
+    val manager = StoreManager(fields, source, Set.empty)
     val input   = StringValue("sentinel")
     val entries = Vector("private", "hidden").map(field =>
       manager.set(field, input, ExpectedRevision.Absent, change)().toOption.get
@@ -66,7 +66,7 @@ final class StoreManagerSuite extends FunSuite {
       Vector(Some(Unavailable))
     )
     assertEquals(
-      manager.overrides().toOption.get.map(_.currentRevision),
+      manager.overrides(Set.empty)().toOption.get.map(_.currentRevision),
       Vector(0, 0, 1, 1).map(i => Some(entries(i).revision))
     )
   }
@@ -97,7 +97,7 @@ final class StoreManagerSuite extends FunSuite {
         .isEmpty
     )
     assertEquals(
-      manager.history("count")().toOption.get.map(_.value),
+      manager.history("count", Set.empty)().toOption.get.map(_.value),
       Vector(Some(InspectedValue.Value(Recorded(NumberValue(2)))), None)
     )
   }
@@ -165,7 +165,7 @@ final class StoreManagerSuite extends FunSuite {
     val source  = StoredSource("store", store)
     val count   = FieldDeclaration("count", source("count").load(int).declarations)
     val alias   = FieldDeclaration("alias", source("count").load(option(int)).declarations)
-    val manager = StoreManager(Vector(count, alias), source)
+    val manager = StoreManager(Vector(count, alias), source, Set.empty)
     assertEquals(
       manager.set("alias", NullValue, ExpectedRevision.Absent, change)(),
       Left(ManagementError.InvalidValue("alias", DecodeError.Expected("number", "null")))
@@ -207,7 +207,7 @@ final class StoreManagerSuite extends FunSuite {
         source("hidden").load(string).orElse(source("hidden").unrecorded.load(string)).declarations
       )
     )
-    val manager = StoreManager(fields, source)
+    val manager = StoreManager(fields, source, Set.empty)
     val stored  = Recorded(StringValue("sentinel-secret"))
     fields.foreach(field =>
       manager.set(field.field, StringValue("sentinel-secret"), ExpectedRevision.Absent, change)()
@@ -246,7 +246,7 @@ final class StoreManagerSuite extends FunSuite {
           source("path.host").load(string).optionalIfMissing
       })
       .declarations
-    val manager = StoreManager(declarations, source)
+    val manager = StoreManager(declarations, source, Set.empty)
     assert(manager.set("port", StringValue("8080"), ExpectedRevision.Absent, change)().isRight)
     assert(manager.set("port", NumberValue(1), ExpectedRevision.Exact(1), change)().isLeft)
     assert(manager.set("host", NullValue, ExpectedRevision.Absent, change)().isLeft)
@@ -257,7 +257,8 @@ final class StoreManagerSuite extends FunSuite {
     val store   = flat.InMemoryVersionedStore.make(EvalAccess)()
     val source  = flat.StoredSource("flat", store)
     val loader  = source("port").load(flat.int)
-    val manager = flat.StoreManager(Vector(FieldDeclaration("port", loader.declarations)), source)
+    val manager =
+      flat.StoreManager(Vector(FieldDeclaration("port", loader.declarations)), source, Set.empty)
     assert(manager.set("port", flat.StringValue("7"), ExpectedRevision.Absent, change)().isRight)
     assert(manager.set("port", flat.StringValue("bad"), ExpectedRevision.Exact(1), change)().isLeft)
     loader.run((source, key) => source.lookup(key))() match {
@@ -271,7 +272,7 @@ final class StoreManagerSuite extends FunSuite {
   test("unknown fields and declarations of other sources grant no writes irrespective of labels") {
     val store   = InMemoryVersionedStore.make(EvalAccess)()
     val source  = StoredSource("store", store)
-    val manager = StoreManager(Vector(declaration(int, ref, "readonly")), source)
+    val manager = StoreManager(Vector(declaration(int, ref, "readonly")), source, Set.empty)
     assertEquals(
       manager.set("missing", NumberValue(1), ExpectedRevision.Absent, change)(),
       Left(ManagementError.UnknownField("missing"))
@@ -298,13 +299,13 @@ final class StoreManagerSuite extends FunSuite {
         )
       )
     )
-    val manager = StoreManager(Vector(foreign), source)
+    val manager = StoreManager(Vector(foreign), source, Set.empty)
     assertEquals(
       manager.set("port", NumberValue(1), ExpectedRevision.Absent, change)(),
       Left(ManagementError.NotWritable("port"))
     )
     assertEquals(
-      manager.overrides().toOption.get.map(_.currentValue),
+      manager.overrides(Set.empty)().toOption.get.map(_.currentValue),
       Vector(InspectedValue.Unavailable)
     )
   }
@@ -315,9 +316,9 @@ final class StoreManagerSuite extends FunSuite {
     val blocking     = declaration(boolean, source, "blocking", sensitive = true)
     val secret       = declaration(string, source, "secret", sensitive = true)
     val declarations = Vector(blocking, secret)
-    val manager      = StoreManager(declarations, source)
+    val manager      = StoreManager(declarations, source, Set.empty)
     assertEquals(
-      manager.overrides().toOption.get.map(_.currentValue),
+      manager.overrides(Set.empty)().toOption.get.map(_.currentValue),
       Vector.fill(2)(InspectedValue.Redacted)
     )
     manager.set("blocking", BooleanValue(true), ExpectedRevision.Absent, change)()
@@ -374,7 +375,7 @@ final class StoreManagerSuite extends FunSuite {
     val source   = StoredSource("store", store)
     val declared = declaration(string, source, "private", sensitive = true)
     val hidden   = declared.copy(sources = declared.sources.map(_.copy(recordValue = false)))
-    val manager  = StoreManager(Vector(hidden), source)
+    val manager  = StoreManager(Vector(hidden), source, Set.empty)
     manager.set("private", StringValue("secret"), ExpectedRevision.Absent, change)()
     assertEquals(
       manager.overrides(Set("private"))().toOption.get.head.currentValue,
@@ -432,14 +433,15 @@ final class StoreManagerSuite extends FunSuite {
           )
         )
       ),
-      failing
+      failing,
+      Set.empty
     )
     val loaded = Vector(
       plan.dependencies,
       initial,
       Inspection.safe(initial),
-      manager.overrides(),
-      manager.history("pw")()
+      manager.overrides(Set.empty)(),
+      manager.history("pw", Set.empty)()
     )
     outcome = () => Left(new RuntimeException(sentinel))
     val failed = Vector(

@@ -110,7 +110,7 @@ object OperatorOverrides {
      */
     def history(field: String): UIO[Vector[String]] =
       manager
-        .history(field)
+        .history(field, Set.empty)
         .map(
           _.fold(
             error => Vector(error.toString),
@@ -170,7 +170,12 @@ object OperatorOverrides {
             .direct()
             .map(
               _.map(_ =>
-                new Console(store, overrides, plan, ops.StoreManager(plan.declarations, overrides))
+                new Console(
+                  store,
+                  overrides,
+                  plan,
+                  ops.StoreManager(plan.declarations, overrides, Set.empty)
+                )
               )
             )
         }
