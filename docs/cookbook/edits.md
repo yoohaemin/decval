@@ -19,7 +19,9 @@ trait Layout[F[+_]] {
   def rows: F[Int]
 }
 
-val open = signs.InMemoryVersionedStore.make(F = ZIOAccess)
+case class Edit(actor: String, reason: String)
+
+val open = signs.InMemoryVersionedStore.make[UIO, Edit](F = ZIOAccess)
 ```
 
 ## Give the manager the same declarations
@@ -27,7 +29,7 @@ val open = signs.InMemoryVersionedStore.make(F = ZIOAccess)
 `StoredSource` makes a store readable. `StoreManager` uses the plan’s declarations to find the decoder for each writable field. Here `rows` must pass `signs.int`.
 
 ```scala
-def editor(store: signs.VersionedStore[UIO]) = {
+def editor(store: signs.VersionedStore[UIO, Edit]) = {
   val source = signs.StoredSource(
     label = "Signs",
     store = store
@@ -48,12 +50,12 @@ def editor(store: signs.VersionedStore[UIO]) = {
 
 ## Submit a bad value
 
-`ExpectedRevision.Absent` requires that this be the first edit. `ChangeContext` records who requested it and why.
+`ExpectedRevision.Absent` requires that this be the first edit. Our `Edit` type records who requested it and why.
 
 ```scala
-val change = ChangeContext(
+val change = Edit(
   actor = "Alex",
-  reason = Some("Resize the board")
+  reason = "Resize the board"
 )
 
 val program = for {

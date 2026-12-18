@@ -19,6 +19,8 @@ import ZIOAccess.{ Loader, given }
  */
 object OperatorOverrides {
 
+  final case class Edit(actor: String, reason: String)
+
   /**
    * One model for HOCON defaults, the override store and its administration.
    */
@@ -64,7 +66,7 @@ object OperatorOverrides {
     /**
      * The override store.
      */
-    val store: ops.VersionedStore[UIO],
+    val store: ops.VersionedStore[UIO, Edit],
     /**
      * The store as a source, first in every fallback chain.
      */
@@ -76,10 +78,10 @@ object OperatorOverrides {
     /**
      * Writes validated by the plan's own decoders.
      */
-    val manager: ops.StoreManager[UIO]
+    val manager: ops.StoreManager[UIO, Edit]
   ) {
 
-    private val operator = ChangeContext("operator@example", Some("example session"))
+    private val operator = Edit("operator@example", "example session")
 
     /**
      * Writes an override; the next load reads it.
@@ -146,7 +148,7 @@ object OperatorOverrides {
     ops.TypesafeConfigSource.parse(hocon) match {
       case Left(error)     => ZIO.succeed(Left(error))
       case Right(snapshot) =>
-        ops.InMemoryVersionedStore.make(ZIOAccess).flatMap { store =>
+        ops.InMemoryVersionedStore.make[UIO, Edit](ZIOAccess).flatMap { store =>
           val base      = ops.TypesafeConfigSource.source[UIO]("application.conf", snapshot)
           val overrides = ops.StoredSource("overrides", store)
           val plan      = LoadPlan.of[Settings](new Settings[Loader] {

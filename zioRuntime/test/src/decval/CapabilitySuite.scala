@@ -64,8 +64,8 @@ final class CapabilitySuite extends FunSuite {
     import StoreModel.*
     val result = run {
       for {
-        store <- InMemoryVersionedStore.make(engine)
-        change = ChangeContext("operator", None)
+        store <- InMemoryVersionedStore.make[UIO, Unit](engine)
+        change = ()
         a = Vector("a", "z").map(key => StoreUpdate(key, NumberValue(1), ExpectedRevision.Absent))
         b = Vector("z", "a").map(key => StoreUpdate(key, NumberValue(2), ExpectedRevision.Absent))
         outcomes <- store.setAll(a, change).zipPar(store.setAll(b, change))
@@ -92,8 +92,8 @@ final class CapabilitySuite extends FunSuite {
               (sampled.succeed(()) *> gate.await).when(read == 1).as(Instant.ofEpochSecond(read))
             }
         }
-        store <- InMemoryVersionedStore.make(clock)
-        change = ChangeContext("operator", None)
+        store <- InMemoryVersionedStore.make[UIO, Unit](clock)
+        change = ()
         first  <- store.set("a", NumberValue(1), ExpectedRevision.Absent, change).fork
         _      <- sampled.await
         second <- store.set("b", NumberValue(2), ExpectedRevision.Absent, change).fork

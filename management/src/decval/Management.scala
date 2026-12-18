@@ -47,9 +47,9 @@ trait Management extends Storage {
    * the sensitive fields the caller names. Construction rejects duplicate names and required names
    * that are not writable.
    */
-  final class StoreManager[F[+_]](
+  final class StoreManager[F[+_], C](
     declarations: Vector[FieldDeclaration],
-    source: StoredSource[F],
+    source: StoredSource[F, C],
     requiredFields: Set[String]
   )(using F: Access[F]) {
 
@@ -123,12 +123,13 @@ trait Management extends Storage {
 
     /**
      * The stored history of a field's key, revealing it if the field is named in
-     * `readableSensitiveFields`.
+     * `readableSensitiveFields`. Inspection applies only to values. Callers must authorize access
+     * to the original change metadata separately.
      */
     def history(
       field: String,
       readableSensitiveFields: Set[String]
-    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue]]]] =
+    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue, C]]]] =
       stored(target(field)) { (declaration, location) =>
         val readable = readableSensitiveFields(field)
         F.map(source.store.history(location.key))(_.map(_.map { entry =>
@@ -149,8 +150,8 @@ trait Management extends Storage {
       field: String,
       value: Value,
       expected: ExpectedRevision,
-      change: ChangeContext
-    ): F[Either[ManagementError, StoreEntry]] = {
+      change: C
+    ): F[Either[ManagementError, StoreEntry[C]]] = {
       // Every decoder that loads this location, by any field, alias or fallback, must accept it.
       val validated = target(field).flatMap { (_, location) =>
         (for {
@@ -172,8 +173,8 @@ trait Management extends Storage {
     def remove(
       field: String,
       expected: ExpectedRevision.Exact,
-      change: ChangeContext
-    ): F[Either[ManagementError, HistoryEntry[Nothing]]] = {
+      change: C
+    ): F[Either[ManagementError, HistoryEntry[Nothing, C]]] = {
       val checked =
         target(field)
           .map(_._2.key)

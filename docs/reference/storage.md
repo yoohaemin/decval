@@ -21,9 +21,11 @@ If the plan tries the **stored source** first, the next load reads the override.
 
 ## VersionedStore
 
-`Storage` is a trait you mix into a model, for example `object db extends JsonModel with Storage`. This gives you the trait `db.VersionedStore[F]`. Its methods perform reads and writes in the effect `F`.
+`Storage` is a trait you mix into a model, for example `object db extends JsonModel with Storage`. This gives you the trait `db.VersionedStore[F, C]`. Its methods perform reads and writes in the effect `F`. Your application chooses the type `C` for information that accompanies a change.
 
-A **revision** is a `Long` identifying a particular change. A `StoreEntry` is a case class for a stored value and its revision. A `HistoryEntry` records a change, including a removal. The `ChangeContext` case class identifies the actor and an optional reason.
+For example, an approval system might define `case class Approval(ticket: Long, reviewer: String)`. A store of type `db.VersionedStore[UIO, Approval]` requires an `Approval` on every write and removal. The backend decides how to interpret and persist it. All entries in a single `setAll` share the same approval. If the backend needs no extra information, choose `Unit` and pass `change = ()`.
+
+A **revision** is a `Long` identifying a particular change. A `StoreEntry` is a case class for a stored value and its revision. A `HistoryEntry` records a change, including a removal. Both records expose the original `change` as a value of type `C`.
 
 Printing a `StoreEntry`, `StoreUpdate` or `HistoryEntry` hides its contents. The raw values are still available through their fields. Use the manager’s inspection methods for display and avoid logging raw fields or serializing entire records to logs.
 
@@ -48,6 +50,6 @@ Printing a `StoreEntry`, `StoreUpdate` or `HistoryEntry` hides its contents. The
 - **Writable fields** read from that stored source. The manager targets the first matching declaration of its model. A known field with no such declaration yields `NotWritable`, a case of the `ManagementError` enum.
 - **Writes** must pass every matching decoder for the key, including aliases and fallback locations. Cross-field plan checks run when the plan loads.
 - **Required fields** are listed explicitly. Removal protection applies to every key they read, including keys shared with another field.
-- **History and overrides** follow [inspection rules](./sources#inspection). Authentication and authorization belong to the application.
+- **History and overrides** follow [inspection rules](./sources#inspection). The manager redacts stored values according to those rules. History returns the original change metadata unchanged, so the application must decide which parts to display.
 
 [Walk through two competing edits →](../cookbook/overrides)
