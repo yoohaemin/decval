@@ -75,7 +75,7 @@ abstract class RuntimeAccess[F[+_]] extends QueryRunner[F, F] {
   def attempt[A](effect: => F[A]): F[Either[Throwable, A]]
 
   /**
-   * The clock: a cache's freshness and status, a store's revision times.
+   * The clock used for cache freshness and status.
    */
   def now: F[Instant]
 

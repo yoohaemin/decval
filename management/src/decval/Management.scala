@@ -47,9 +47,9 @@ trait Management extends Storage {
    * the sensitive fields the caller names. Construction rejects duplicate names and required names
    * that are not writable.
    */
-  final class StoreManager[F[+_], C](
+  final class StoreManager[F[+_], Write, Recorded](
     declarations: Vector[FieldDeclaration],
-    source: StoredSource[F, C],
+    source: StoredSource[F, Write, Recorded],
     requiredFields: Set[String]
   )(using F: Access[F]) {
 
@@ -124,12 +124,12 @@ trait Management extends Storage {
     /**
      * The stored history of a field's key, revealing it if the field is named in
      * `readableSensitiveFields`. Inspection applies only to values. Callers must authorize access
-     * to the original change metadata separately.
+     * to the recorded change metadata separately.
      */
     def history(
       field: String,
       readableSensitiveFields: Set[String]
-    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue, C]]]] =
+    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue, Recorded]]]] =
       stored(target(field)) { (declaration, location) =>
         val readable = readableSensitiveFields(field)
         F.map(source.store.history(location.key))(_.map(_.map { entry =>
@@ -150,8 +150,8 @@ trait Management extends Storage {
       field: String,
       value: Value,
       expected: ExpectedRevision,
-      change: C
-    ): F[Either[ManagementError, StoreEntry[C]]] = {
+      change: Write
+    ): F[Either[ManagementError, StoreEntry[Recorded]]] = {
       // Every decoder that loads this location, by any field, alias or fallback, must accept it.
       val validated = target(field).flatMap { (_, location) =>
         (for {
@@ -173,8 +173,8 @@ trait Management extends Storage {
     def remove(
       field: String,
       expected: ExpectedRevision.Exact,
-      change: C
-    ): F[Either[ManagementError, HistoryEntry[Nothing, C]]] = {
+      change: Write
+    ): F[Either[ManagementError, HistoryEntry[Nothing, Recorded]]] = {
       val checked =
         target(field)
           .map(_._2.key)

@@ -21,7 +21,7 @@ trait Layout[F[+_]] {
 
 case class Edit(actor: String, reason: String)
 
-val open = signs.InMemoryVersionedStore.make[UIO, Edit](F = ZIOAccess)
+val open = signs.InMemoryVersionedStore.make[Edit](F = ZIOAccess)
 ```
 
 ## Give the manager the same declarations
@@ -29,7 +29,7 @@ val open = signs.InMemoryVersionedStore.make[UIO, Edit](F = ZIOAccess)
 `StoredSource` makes a store readable. `StoreManager` uses the plan’s declarations to find the decoder for each writable field. Here `rows` must pass `signs.int`.
 
 ```scala
-def editor(store: signs.VersionedStore[UIO, Edit]) = {
+def editor(store: signs.VersionedStore[UIO, Edit, Edit]) = {
   val source = signs.StoredSource(
     label = "Signs",
     store = store

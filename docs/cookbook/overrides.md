@@ -21,7 +21,7 @@ object settings extends JsonModel with Storage
 
 case class Edit(actor: String, reason: String)
 
-val openStore = settings.InMemoryVersionedStore.make[UIO, Edit](
+val openStore = settings.InMemoryVersionedStore.make[Edit](
   F = ZIOAccess
 )
 ```
@@ -41,7 +41,7 @@ val firstEditor = Edit(
   reason = "Begin maintenance"
 )
 
-def enable(store: settings.VersionedStore[UIO, Edit]) = {
+def enable(store: settings.VersionedStore[UIO, Edit, Edit]) = {
   store.set(
     path = key,
     value = settings.BooleanValue(value = true),
@@ -61,7 +61,7 @@ val secondEditor = Edit(
   reason = "End maintenance"
 )
 
-def disable(store: settings.VersionedStore[UIO, Edit]) = {
+def disable(store: settings.VersionedStore[UIO, Edit, Edit]) = {
   store.set(
     path = key,
     value = settings.BooleanValue(value = false),

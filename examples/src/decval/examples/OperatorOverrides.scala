@@ -66,7 +66,7 @@ object OperatorOverrides {
     /**
      * The override store.
      */
-    val store: ops.VersionedStore[UIO, Edit],
+    val store: ops.VersionedStore[UIO, Edit, Edit],
     /**
      * The store as a source, first in every fallback chain.
      */
@@ -78,7 +78,7 @@ object OperatorOverrides {
     /**
      * Writes validated by the plan's own decoders.
      */
-    val manager: ops.StoreManager[UIO, Edit]
+    val manager: ops.StoreManager[UIO, Edit, Edit]
   ) {
 
     private val operator = Edit("operator@example", "example session")
@@ -148,7 +148,7 @@ object OperatorOverrides {
     ops.TypesafeConfigSource.parse(hocon) match {
       case Left(error)     => ZIO.succeed(Left(error))
       case Right(snapshot) =>
-        ops.InMemoryVersionedStore.make[UIO, Edit](ZIOAccess).flatMap { store =>
+        ops.InMemoryVersionedStore.make[Edit](ZIOAccess).flatMap { store =>
           val base      = ops.TypesafeConfigSource.source[UIO]("application.conf", snapshot)
           val overrides = ops.StoredSource("overrides", store)
           val plan      = LoadPlan.of[Settings](new Settings[Loader] {

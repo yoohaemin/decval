@@ -19,7 +19,7 @@ final class StorageSuite extends FunSuite {
 
   private val change = Edit("operator", 42L)
 
-  private def store() = InMemoryVersionedStore.make[EvalAccess.Effect, Edit](EvalAccess)()
+  private def store() = InMemoryVersionedStore.make[Edit](EvalAccess)()
 
   test("storage summaries omit raw values and change details") {
     val db     = store()
@@ -45,12 +45,12 @@ final class StorageSuite extends FunSuite {
 
   test("a custom store cannot return a value-bearing removal receipt") {
     val errors = compileErrors("""
-      new VersionedStore[Resolved, Unit] {
+      new VersionedStore[Resolved, Unit, Unit] {
         def current(paths: Vector[String]) = Right(Map.empty)
         def history(path: String) = Right(Vector.empty)
         def setAll(updates: Vector[StoreUpdate], change: Unit) = Right(Vector.empty)
         def remove(path: String, expected: ExpectedRevision.Exact, change: Unit) =
-          Right(HistoryEntry(path, Some(NullValue), 1L, java.time.Instant.EPOCH, change))
+          Right(HistoryEntry(path, Some(NullValue), 1L, change))
       }
     """)
     assert(errors.contains("NullValue") && errors.contains("Required: Nothing"), errors)

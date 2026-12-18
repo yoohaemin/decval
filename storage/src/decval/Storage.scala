@@ -6,8 +6,6 @@
 
 package decval
 
-import java.time.Instant
-
 /**
  * The precondition of a write: the path must be absent, or at exactly this revision.
  */
@@ -41,7 +39,6 @@ final case class HistoryEntry[+V, +C](
   path: String,
   value: Option[V],
   revision: Long,
-  changedAt: Instant,
   change: C
 ) {
 
@@ -61,7 +58,6 @@ trait Storage extends ValueModel {
     path: String,
     value: Value,
     revision: Long,
-    changedAt: Instant,
     change: C
   ) {
 
@@ -84,23 +80,24 @@ trait Storage extends ValueModel {
 
   /**
    * The contract a store implements: current values by path, per-path history, and atomic writes
-   * and removals guarded by expected revisions. The application defines C. The store records one
-   * change per operation, shared by every entry in a batch. Use Unit when no additional information
-   * is needed.
+   * and removals guarded by expected revisions. Each operation takes one Write, shared across the
+   * batch. Each entry carries the Recorded metadata supplied by the backend.
    */
-  trait VersionedStore[F[+_], C] {
+  trait VersionedStore[F[+_], Write, Recorded] {
 
     /**
      * The latest entry of each requested path that has one.
      */
     def current(
       paths: Vector[String]
-    ): F[Either[StorageError.Unavailable, Map[String, StoreEntry[C]]]]
+    ): F[Either[StorageError.Unavailable, Map[String, StoreEntry[Recorded]]]]
 
     /**
      * Every write and removal of a path, oldest first.
      */
-    def history(path: String): F[Either[StorageError.Unavailable, Vector[HistoryEntry[Value, C]]]]
+    def history(
+      path: String
+    ): F[Either[StorageError.Unavailable, Vector[HistoryEntry[Value, Recorded]]]]
 
     /**
      * Writes all updates atomically or none: any revision mismatch or repeated path fails the
@@ -108,15 +105,15 @@ trait Storage extends ValueModel {
      */
     def setAll(
       updates: Vector[StoreUpdate],
-      change: C
-    ): F[Either[StorageError, Vector[StoreEntry[C]]]]
+      change: Write
+    ): F[Either[StorageError, Vector[StoreEntry[Recorded]]]]
 
     /**
      * `setAll` of one update.
      */
-    final def set(path: String, value: Value, expected: ExpectedRevision, change: C)(using
+    final def set(path: String, value: Value, expected: ExpectedRevision, change: Write)(using
       F: Access[F]
-    ): F[Either[StorageError, StoreEntry[C]]] =
+    ): F[Either[StorageError, StoreEntry[Recorded]]] =
       F.map(setAll(Vector(StoreUpdate(path, value, expected)), change))(_.map(_.head))
 
     /**
@@ -125,8 +122,8 @@ trait Storage extends ValueModel {
     def remove(
       path: String,
       expected: ExpectedRevision.Exact,
-      change: C
-    ): F[Either[StorageError.Conflict | StorageError.Unavailable, HistoryEntry[Nothing, C]]]
+      change: Write
+    ): F[Either[StorageError.Conflict | StorageError.Unavailable, HistoryEntry[Nothing, Recorded]]]
 
   }
 
@@ -136,7 +133,7 @@ trait Storage extends ValueModel {
   final class InMemoryVersionedStore[F[+_], C] private (
     log: AtomicState[F, Vector[HistoryEntry[Value, C]]],
     F: RuntimeAccess[F]
-  ) extends VersionedStore[F, C] {
+  ) extends VersionedStore[F, C, C] {
 
     override def current(paths: Vector[String]) =
       F.map(log.get)(entries => Right(latest(entries).filter((path, _) => paths.contains(path))))
@@ -152,7 +149,7 @@ trait Storage extends ValueModel {
       updates: Vector[StoreUpdate],
       change: C
     ): F[Either[StorageError, Vector[StoreEntry[C]]]] =
-      append { (entries, now) =>
+      append { entries =>
         val (paths, current) = (updates.map(_.path), latest(entries))
         paths
           .diff(paths.distinct)
@@ -161,11 +158,10 @@ trait Storage extends ValueModel {
           .headOption
           .toLeft {
             val stored = updates.zipWithIndex.map { (update, index) =>
-              StoreEntry(update.path, update.value, entries.size + 1L + index, now, change)
+              StoreEntry(update.path, update.value, entries.size + 1L + index, change)
             }
-            stored -> stored.map(entry =>
-              HistoryEntry(entry.path, Some(entry.value), entry.revision, now, change)
-            )
+            stored -> stored
+              .map(entry => HistoryEntry(entry.path, Some(entry.value), entry.revision, change))
           }
       }
 
@@ -177,22 +173,18 @@ trait Storage extends ValueModel {
       expected: ExpectedRevision.Exact,
       change: C
     ): F[Either[StorageError.Conflict, HistoryEntry[Nothing, C]]] =
-      append { (entries, now) =>
-        val removal = HistoryEntry(path, None, entries.size + 1L, now, change)
+      append { entries =>
+        val removal = HistoryEntry(path, None, entries.size + 1L, change)
         conflict(latest(entries), path, expected).toLeft(removal -> Vector(removal))
       }
 
-    // One serialized step that either fails, leaving the log unchanged, or appends. The clock is
-    // read inside it, so revision order is also time order.
+    // Check revisions and append within one serialized update.
     private def append[E <: StorageError, A](
-      step: (Vector[HistoryEntry[Value, C]], Instant) => Either[
-        E,
-        (A, Vector[HistoryEntry[Value, C]])
-      ]
+      step: Vector[HistoryEntry[Value, C]] => Either[E, (A, Vector[HistoryEntry[Value, C]])]
     ): F[Either[E, A]] =
       log.modifyEffect { entries =>
-        F.map(F.now)(now =>
-          step(entries, now).fold(
+        F.pure(
+          step(entries).fold(
             error => (Left(error), entries),
             (result, added) => (Right(result), entries ++ added)
           )
@@ -201,8 +193,8 @@ trait Storage extends ValueModel {
 
     private def latest(entries: Vector[HistoryEntry[Value, C]]): Map[String, StoreEntry[C]] =
       entries.groupMapReduce(_.path)(identity)((_, later) => later).collect {
-        case (path, HistoryEntry(_, Some(value), revision, changedAt, change)) =>
-          path -> StoreEntry(path, value, revision, changedAt, change)
+        case (path, HistoryEntry(_, Some(value), revision, change)) =>
+          path -> StoreEntry(path, value, revision, change)
       }
 
     private def conflict(
@@ -229,8 +221,9 @@ trait Storage extends ValueModel {
      * A fresh, empty store. Caution: in memory only; it exists for tests and references, not for
      * production state.
      */
-    def make[F[+_], C](F: RuntimeAccess[F]): F[InMemoryVersionedStore[F, C]] =
-      F.map(F.state(Vector.empty[HistoryEntry[Value, C]]))(new InMemoryVersionedStore(_, F))
+    def make[C] = [F[+_]] =>
+      (F: RuntimeAccess[F]) =>
+        F.map(F.state(Vector.empty[HistoryEntry[Value, C]]))(new InMemoryVersionedStore(_, F))
 
   }
 
@@ -238,7 +231,10 @@ trait Storage extends ValueModel {
    * Bridges a store into a readable source whose values carry their revision as the version. A
    * `StoreManager` over this source may write every declaration of this model that reads from it.
    */
-  final class StoredSource[F[+_], C](label: String, val store: VersionedStore[F, C])(using
+  final class StoredSource[F[+_], Write, Recorded](
+    label: String,
+    val store: VersionedStore[F, Write, Recorded]
+  )(using
     F: Access[F]
   ) extends Source[F](label) {
 
