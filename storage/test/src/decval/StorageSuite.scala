@@ -15,9 +15,11 @@ final class StorageSuite extends FunSuite {
 
   import StoreModel.*
 
-  private val change = ChangeContext("operator", Some("test"))
+  private case class Edit(actor: String, ticket: Long)
 
-  private def store() = InMemoryVersionedStore.make(EvalAccess)()
+  private val change = Edit("operator", 42L)
+
+  private def store() = InMemoryVersionedStore.make[Edit](EvalAccess)()
 
   test("storage summaries omit raw values and change details") {
     val db     = store()
@@ -34,7 +36,7 @@ final class StorageSuite extends FunSuite {
     val db    = store()
     val first = db.set("key", NullValue, ExpectedRevision.Absent, change)().toOption.get
     assertEquals(db.current(Vector("key"))().toOption.get("key").value, NullValue)
-    val removed: Either[StorageError.Conflict, HistoryEntry[Nothing]] =
+    val removed: Either[StorageError.Conflict, HistoryEntry[Nothing, Edit]] =
       db.remove("key", ExpectedRevision.Exact(first.revision), change)()
     assert(removed.isRight)
     assertEquals(db.current(Vector("key"))(), Right(Map.empty))
@@ -43,12 +45,12 @@ final class StorageSuite extends FunSuite {
 
   test("a custom store cannot return a value-bearing removal receipt") {
     val errors = compileErrors("""
-      new VersionedStore[Resolved] {
+      new VersionedStore[Resolved, Unit, Unit] {
         def current(paths: Vector[String]) = Right(Map.empty)
         def history(path: String) = Right(Vector.empty)
-        def setAll(updates: Vector[StoreUpdate], change: ChangeContext) = Right(Vector.empty)
-        def remove(path: String, expected: ExpectedRevision.Exact, change: ChangeContext) =
-          Right(HistoryEntry(path, Some(NullValue), 1L, java.time.Instant.EPOCH, change))
+        def setAll(updates: Vector[StoreUpdate], change: Unit) = Right(Vector.empty)
+        def remove(path: String, expected: ExpectedRevision.Exact, change: Unit) =
+          Right(HistoryEntry(path, Some(NullValue), 1L, change))
       }
     """)
     assert(errors.contains("NullValue") && errors.contains("Required: Nothing"), errors)
@@ -67,7 +69,12 @@ final class StorageSuite extends FunSuite {
       .toOption
       .get
     assertEquals(entries.map(_.path), Vector("z", "a"))
-    val before    = db.current(Vector("a", "z"))()
+    val before = db.current(Vector("a", "z"))()
+    assertEquals(entries.map(_.change), Vector(change, change))
+    assertEquals(
+      before.toOption.get.view.mapValues(_.change).toMap,
+      Map("a" -> change, "z" -> change)
+    )
     val histories = entries.map(e => db.history(e.path)())
     val conflict  = db.setAll(
       Vector(

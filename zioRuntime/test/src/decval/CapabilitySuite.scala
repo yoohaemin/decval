@@ -7,7 +7,6 @@
 package decval
 
 import zio.*
-import java.time.Instant
 import munit.FunSuite
 
 object StoreModel extends JsonModel with Storage with ZIODecoders
@@ -64,8 +63,8 @@ final class CapabilitySuite extends FunSuite {
     import StoreModel.*
     val result = run {
       for {
-        store <- InMemoryVersionedStore.make(engine)
-        change = ChangeContext("operator", None)
+        store <- InMemoryVersionedStore.make[Unit](engine)
+        change = ()
         a = Vector("a", "z").map(key => StoreUpdate(key, NumberValue(1), ExpectedRevision.Absent))
         b = Vector("z", "a").map(key => StoreUpdate(key, NumberValue(2), ExpectedRevision.Absent))
         outcomes <- store.setAll(a, change).zipPar(store.setAll(b, change))
@@ -76,37 +75,6 @@ final class CapabilitySuite extends FunSuite {
     assertEquals(Vector(result._1._1, result._1._2).count(_.isRight), 1)
     assertEquals(result._2.toOption.get.values.map(_.value).toSet.size, 1)
     assertEquals(result._3.toOption.get.size, 1)
-  }
-
-  test("in-memory store revisions are stamped in commit order under concurrent writers") {
-    import StoreModel.*
-    val result = run {
-      for {
-        sampled <- Promise.make[Nothing, Unit]
-        gate    <- Promise.make[Nothing, Unit]
-        reads   <- Ref.make(0L)
-        // The first clock read stalls after sampling, until the second writer has had its chance.
-        clock = new ZIOAccess[Any] {
-          override def now =
-            reads.updateAndGet(_ + 1).flatMap { read =>
-              (sampled.succeed(()) *> gate.await).when(read == 1).as(Instant.ofEpochSecond(read))
-            }
-        }
-        store <- InMemoryVersionedStore.make(clock)
-        change = ChangeContext("operator", None)
-        first  <- store.set("a", NumberValue(1), ExpectedRevision.Absent, change).fork
-        _      <- sampled.await
-        second <- store.set("b", NumberValue(2), ExpectedRevision.Absent, change).fork
-        _      <- second.join.timeout(200.millis)
-        _      <- gate.succeed(())
-        _      <- first.join
-        _      <- second.join
-        a      <- store.history("a")
-        b      <- store.history("b")
-      } yield (a.toOption.get ++ b.toOption.get).sortBy(_.revision).map(_.changedAt)
-    }
-    assertEquals(result.size, 2)
-    assert(result(0).isBefore(result(1)), result)
   }
 
   test("ZIODuration alone fits a flat model, which has no arrays") {

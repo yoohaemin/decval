@@ -43,20 +43,15 @@ trait Management extends Storage {
 
   /**
    * Administration of the fields a plan reads from one stored source: set and remove overrides
-   * validated by the fields' own decoders, and project current values and history with sensitive
-   * values redacted. Construction rejects duplicate names and required names that are not writable.
+   * validated by the fields' own decoders, and project current values and history, revealing only
+   * the sensitive fields the caller names. Construction rejects duplicate names and required names
+   * that are not writable.
    */
-  final class StoreManager[F[+_]](
+  final class StoreManager[F[+_], Write, Recorded](
     declarations: Vector[FieldDeclaration],
-    source: StoredSource[F],
+    source: StoredSource[F, Write, Recorded],
     requiredFields: Set[String]
   )(using F: Access[F]) {
-
-    /**
-     * No required fields.
-     */
-    def this(declarations: Vector[FieldDeclaration], source: StoredSource[F])(using Access[F]) =
-      this(declarations, source, Set.empty)
 
     require(
       declarations.map(_.field).distinct.size == declarations.size,
@@ -102,12 +97,6 @@ trait Management extends Storage {
       )
 
     /**
-     * Fails only when the store is unavailable.
-     */
-    def overrides: F[Either[StorageError.Unavailable, Vector[ManagedField]]] =
-      overrides(Set.empty)
-
-    /**
      * Every field with its stored override, revealing the sensitive fields named exactly in
      * `readableSensitiveFields`.
      */
@@ -133,19 +122,14 @@ trait Management extends Storage {
       })
 
     /**
-     * The stored history of a field's key, sensitive values redacted.
-     */
-    def history(field: String): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue]]]] =
-      history(field, Set.empty)
-
-    /**
      * The stored history of a field's key, revealing it if the field is named in
-     * `readableSensitiveFields`.
+     * `readableSensitiveFields`. Inspection applies only to values. Callers must authorize access
+     * to the recorded change metadata separately.
      */
     def history(
       field: String,
       readableSensitiveFields: Set[String]
-    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue]]]] =
+    ): F[Either[ManagementError, Vector[HistoryEntry[InspectedValue, Recorded]]]] =
       stored(target(field)) { (declaration, location) =>
         val readable = readableSensitiveFields(field)
         F.map(source.store.history(location.key))(_.map(_.map { entry =>
@@ -166,8 +150,8 @@ trait Management extends Storage {
       field: String,
       value: Value,
       expected: ExpectedRevision,
-      change: ChangeContext
-    ): F[Either[ManagementError, StoreEntry]] = {
+      change: Write
+    ): F[Either[ManagementError, StoreEntry[Recorded]]] = {
       // Every decoder that loads this location, by any field, alias or fallback, must accept it.
       val validated = target(field).flatMap { (_, location) =>
         (for {
@@ -189,8 +173,8 @@ trait Management extends Storage {
     def remove(
       field: String,
       expected: ExpectedRevision.Exact,
-      change: ChangeContext
-    ): F[Either[ManagementError, HistoryEntry[Nothing]]] = {
+      change: Write
+    ): F[Either[ManagementError, HistoryEntry[Nothing, Recorded]]] = {
       val checked =
         target(field)
           .map(_._2.key)

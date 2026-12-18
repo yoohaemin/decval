@@ -19,7 +19,9 @@ import ZIOAccess.given
 
 object settings extends JsonModel with Storage
 
-val openStore = settings.InMemoryVersionedStore.make(
+case class Edit(actor: String, reason: String)
+
+val openStore = settings.InMemoryVersionedStore.make[Edit](
   F = ZIOAccess
 )
 ```
@@ -28,18 +30,18 @@ We’ll run `openStore` just once so both operators edit the same store.
 
 ## Describe the first edit
 
-`ChangeContext` is a case class recording who requested the change and why. `ExpectedRevision` is an enum. Its `Absent` case expresses the condition “there was no override when I looked.”
+Our `Edit` case class records who requested the change and why. `ExpectedRevision` is an enum. Its `Absent` case expresses the condition “there was no override when I looked.”
 
 In the first edit, Alex turns on maintenance mode. Our `enable` method calls `set` on the store, an instance of the `VersionedStore` trait. The store checks for an existing override and writes the value in one operation.
 
 ```scala
 val key = "maintenance"
-val firstEditor = ChangeContext(
+val firstEditor = Edit(
   actor = "Alex",
-  reason = Some("Begin maintenance")
+  reason = "Begin maintenance"
 )
 
-def enable(store: settings.VersionedStore[UIO]) = {
+def enable(store: settings.VersionedStore[UIO, Edit, Edit]) = {
   store.set(
     path = key,
     value = settings.BooleanValue(value = true),
@@ -54,12 +56,12 @@ def enable(store: settings.VersionedStore[UIO]) = {
 Sam tries to turn maintenance mode off. Sam’s screen still shows no override, so the `disable` method sends the same `Absent` condition as Alex’s edit.
 
 ```scala
-val secondEditor = ChangeContext(
+val secondEditor = Edit(
   actor = "Sam",
-  reason = Some("End maintenance")
+  reason = "End maintenance"
 )
 
-def disable(store: settings.VersionedStore[UIO]) = {
+def disable(store: settings.VersionedStore[UIO, Edit, Edit]) = {
   store.set(
     path = key,
     value = settings.BooleanValue(value = false),
